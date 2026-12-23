@@ -9,6 +9,7 @@ from uuid import UUID
 
 import sqlite_vec
 
+from app.domain.models.errors import MemoryNotFoundError
 from app.domain.models.memory import Memory
 from app.domain.models.search import MemoryFilter, SearchHit
 from app.infrastructure.database.schema import SCHEMA
@@ -77,7 +78,7 @@ class SqliteMemoryRepository:
                 [*(row[column] for column in columns), row["id"]],
             ).fetchone()
             if found is None:
-                raise KeyError(f"Memory {memory.id} does not exist")
+                raise MemoryNotFoundError(memory.id)
             if embedding is not None:
                 db.execute(
                     "UPDATE memory_embeddings SET embedding = ? WHERE memory_seq = ?",

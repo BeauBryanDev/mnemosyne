@@ -56,13 +56,16 @@ class MemoryUseCases:
 
 
     def list_recent(
-        self, filters: MemoryFilter | None = None, limit: int = 10
+        self, filters: MemoryFilter | None = None, 
+        limit: int = 10
     ) -> list[Memory]:
         return self._repository.list_recent(filters or MemoryFilter(), self._clamp(limit))
 
 
     def search(
-        self, query: str, filters: MemoryFilter | None = None, limit: int = 5
+        self, query: str, 
+        filters: MemoryFilter | None = None, 
+        limit: int = 5
     ) -> list[SearchHit]:
         if not query.strip():
             return []
@@ -73,7 +76,9 @@ class MemoryUseCases:
         by_meaning = [
             hit
             for hit in self._repository.search_by_vector(
-                self._embeddings.embed_query(query), filters, candidates
+                self._embeddings.embed_query(query), 
+                filters, 
+                candidates
             )
             if hit.score >= self._min_similarity
         ]
