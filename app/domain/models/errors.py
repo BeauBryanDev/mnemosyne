@@ -1,0 +1,9 @@
+
+from uuid import UUID
+
+
+class MemoryNotFoundError(Exception):
+    def __init__(self, memory_id: UUID) -> None:
+        super().__init__(f"Memory {memory_id} does not exist")
+        self.memory_id = memory_id
+        
