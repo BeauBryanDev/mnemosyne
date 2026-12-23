@@ -1,0 +1,13 @@
+from typing import Protocol
+
+
+class EmbeddingProvider(Protocol):
+    @property
+    def model_name(self) -> str: ...
+
+    @property
+    def dimensions(self) -> int: ...
+
+    def embed_document(self, text: str) -> list[float]: ...
+
+    def embed_query(self, text: str) -> list[float]: ...

@@ -1,10 +1,16 @@
-from datetime  import UTC, datetime
-from enum  import StrEnum
+from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Any
-from uuid  import UUID , uuid4
+from uuid import UUID, uuid4
 
-from pydantic import ( AwareDatetime, BaseModel,
-                       ConfigDict,  Field,  field_validator )
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    field_validator,
+)
+
 
 class MemoryType(StrEnum):
     THOUGHT = "thought"
@@ -13,11 +19,11 @@ class MemoryType(StrEnum):
     FACT = "fact"
 
 
-class MemorySource( StrEnum ):
+class MemorySource(StrEnum):
     VOICE = "voice"
     TEXT = "text"
 
-    
+
 def utc_now() -> datetime:
     return datetime.now(UTC)
 
