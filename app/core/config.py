@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     )
     realtime_model: str = "gpt-realtime-2.1-mini"
     web_port: int = 8000
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
     @field_validator("data_dir")
     @classmethod
@@ -43,7 +44,11 @@ class Settings(BaseSettings):
     @property
     def models_dir(self) -> Path:
         return self.data_dir / "models"
-
+    
+    @property
+    def log_dir(self) -> Path:
+        return self.data_dir / "logs"
+    
 
 @lru_cache
 def get_settings() -> Settings:
