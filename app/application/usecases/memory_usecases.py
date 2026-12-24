@@ -60,9 +60,12 @@ class MemoryUseCases:
 
     def list_recent(
         self, filters: MemoryFilter | None = None, 
-        limit: int = 10
+        limit: int = 10,
+        offset: int = 0,
     ) -> list[Memory]:
-        return self._repository.list_recent(filters or MemoryFilter(), self._clamp(limit))
+        return self._repository.list_recent(
+            filters or MemoryFilter(), self._clamp(limit), max(0, offset)
+        )
 
 
     def list_tags(self, limit: int = MAX_LIMIT) -> list[TagCount]:

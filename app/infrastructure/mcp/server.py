@@ -29,6 +29,7 @@ Mnemosyne is the user's private, long-term personal memory.
 
 Content = Annotated[str, Field(min_length=1, max_length=10_000)]
 Limit = Annotated[int, Field(ge=1, le=MAX_LIMIT)]
+Offset = Annotated[int, Field(ge=0)]
 OccurredAt = Annotated[
     date, Field(description="Day the event happened, YYYY-MM-DD, if the user said it")
 ]
@@ -113,15 +114,16 @@ def create_server(use_cases: MemoryUseCases) -> MCPServer:
         date_from: date | None = None,
         date_to: date | None = None,
         limit: Limit = 10,
+        offset: Offset = 0,
     ) -> list[MemoryView]:
         """List memories, most recently saved first.
 
-        Date filters work as in search_memories.
+        Date filters work as in search_memories. Use offset to read older pages.
         """
         filters = MemoryFilter(
             memory_type=memory_type, tag=tag, date_from=date_from, date_to=date_to
         )
-        memories = use_cases.list_recent(filters, limit)
+        memories = use_cases.list_recent(filters, limit, offset)
         return [MemoryView.from_memory(memory) for memory in memories]
 
     @server.tool(annotations=READ_ONLY)

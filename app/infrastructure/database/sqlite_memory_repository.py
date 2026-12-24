@@ -34,7 +34,10 @@ MEMORY_DATE = "COALESCE(m.occurred_at, date(m.created_at, 'localtime'))"
 
 
 class SqliteMemoryRepository:
-    def __init__(self, db_path: Path, model_name: str, dimensions: int) -> None:
+    def __init__(self, db_path: Path,
+                 model_name: str, 
+                 dimensions: int
+                 ) -> None:
         self._db_path = db_path
         self._dimensions = dimensions
         db_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -43,6 +46,7 @@ class SqliteMemoryRepository:
             migrate(db, db_path)
             db.executescript(SCHEMA)
             self._check_embedding_model(db, f"{model_name}:{dimensions}")
+
 
     def add(self, memory: Memory, embedding: list[float]) -> None:
         row = self._to_row(memory)
@@ -57,6 +61,7 @@ class SqliteMemoryRepository:
                 (cursor.lastrowid, self._serialize(embedding)),
             )
 
+
     def get(self, memory_id: UUID) -> Memory | None:
         with self._connect() as db:
             row = db.execute(
@@ -64,15 +69,19 @@ class SqliteMemoryRepository:
             ).fetchone()
         return self._to_memory(row) if row else None
 
-    def list_recent(self, filters: MemoryFilter, limit: int) -> list[Memory]:
+
+    def list_recent(
+        self, filters: MemoryFilter, limit: int, offset: int = 0
+    ) -> list[Memory]:
         where, params = self._where(filters)
         with self._connect() as db:
             rows = db.execute(
                 f"SELECT m.* FROM memories m WHERE {where} "
-                "ORDER BY m.created_at DESC LIMIT ?",
-                [*params, limit],
+                "ORDER BY m.created_at DESC, m.seq DESC LIMIT ? OFFSET ?",
+                [*params, limit, offset],
             ).fetchall()
         return [self._to_memory(row) for row in rows]
+
 
     def list_tags(self, limit: int) -> list[TagCount]:
         with self._connect() as db:
@@ -83,6 +92,7 @@ class SqliteMemoryRepository:
                 (limit,),
             ).fetchall()
         return [TagCount(tag=row["tag"], count=row["count"]) for row in rows]
+
 
     def update(self, memory: Memory, embedding: list[float] | None) -> None:
         row = self._to_row(memory)
@@ -101,6 +111,7 @@ class SqliteMemoryRepository:
                     (self._serialize(embedding), found["seq"]),
                 )
 
+
     def delete(self, memory_id: UUID) -> bool:
         with self._connect() as db:
             cursor = db.execute("DELETE FROM memories WHERE id = ?", (str(memory_id),))
@@ -110,8 +121,11 @@ class SqliteMemoryRepository:
                 db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
         return deleted
 
+
     def search_by_vector(
-        self, embedding: list[float], filters: MemoryFilter, limit: int
+        self, embedding: list[float], 
+        filters: MemoryFilter, 
+        limit: int
     ) -> list[SearchHit]:
         where, params = self._where(filters)
         query = (
@@ -125,8 +139,11 @@ class SqliteMemoryRepository:
             ).fetchall()
         return [self._to_hit(row) for row in rows]
 
+
     def search_by_text(
-        self, query: str, filters: MemoryFilter, limit: int
+        self, query: str, 
+        filters: MemoryFilter, 
+        limit: int
     ) -> list[SearchHit]:
         terms = [term for term in re.findall(r"\w+", query) if len(term) > 2]
         if not terms:
@@ -157,7 +174,9 @@ class SqliteMemoryRepository:
         finally:
             db.close()
 
-    def _check_embedding_model(self, db: sqlite3.Connection, model: str) -> None:
+    def _check_embedding_model(self, 
+                               db: sqlite3.Connection, 
+                               model: str) -> None:
         db.execute(
             "INSERT OR IGNORE INTO settings (key, value) VALUES ('embedding_model', ?)",
             (model,),
@@ -194,6 +213,7 @@ class SqliteMemoryRepository:
     @staticmethod
     def _timestamp(value: datetime) -> str:
         return value.astimezone(UTC).isoformat(timespec="microseconds")
+
 
     def _to_row(self, memory: Memory) -> dict[str, object]:
         row = memory.model_dump(mode="json")
