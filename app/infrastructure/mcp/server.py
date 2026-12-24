@@ -148,14 +148,22 @@ def create_server(use_cases: MemoryUseCases) -> MCPServer:
         tags: list[str] | None = None,
         metadata: dict[str, Any] | None = None,
         occurred_at: OccurredAt | None = None,
+        clear_occurred_at: bool = False,
     ) -> MemoryView:
         """Replace fields of a memory; omitted fields stay unchanged.
 
-        Tags and metadata are replaced whole, not merged.
+        Tags and metadata are replaced whole, not merged. Use clear_occurred_at
+        to remove a wrong event date when the right one is unknown.
         """
         with _reported_errors():
             memory = use_cases.update(
-                memory_id, content, memory_type, tags, metadata, occurred_at
+                memory_id,
+                content,
+                memory_type,
+                tags,
+                metadata,
+                occurred_at,
+                clear_occurred_at,
             )
             return MemoryView.from_memory(memory)
 

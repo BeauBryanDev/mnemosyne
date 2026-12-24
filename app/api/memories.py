@@ -2,12 +2,12 @@ from datetime import date
 from typing import Annotated, Any
 from uuid import UUID
 
-from fastapi import APIRouter, Query, status
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from fastapi import APIRouter, Query, Response, status
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StringConstraints
 
 from app.api.deps import UseCases
 from app.application.usecases.memory_usecases import MAX_LIMIT
-from app.domain.models.memory import Memory, MemoryType
+from app.domain.models.memory import Memory, MemoryType, utc_now
 from app.domain.models.search import MemoryFilter, SearchHit, TagCount
 
 Content = Annotated[
@@ -52,6 +52,12 @@ class MemoryPage(MemoryFilter):
     offset: Offset = 0
 
 
+class MemoryExport(BaseModel):
+    format_version: int = 1
+    exported_at: AwareDatetime
+    memories: list[Memory]
+
+
 @router.post("/memories", status_code=status.HTTP_201_CREATED)
 def create_memory(body: MemoryCreate, use_cases: UseCases) -> Memory:
     return use_cases.save(**body.model_dump())
@@ -77,7 +83,11 @@ def get_memory(memory_id: UUID, use_cases: UseCases) -> Memory:
 
 @router.patch("/memories/{memory_id}")
 def update_memory(memory_id: UUID, body: MemoryUpdate, use_cases: UseCases) -> Memory:
-    return use_cases.update(memory_id, **body.model_dump())
+    # An explicit null removes the date; leaving the field out keeps it.
+    clear_date = "occurred_at" in body.model_fields_set and body.occurred_at is None
+    return use_cases.update(
+        memory_id, **body.model_dump(), clear_occurred_at=clear_date
+    )
 
 
 @router.delete("/memories/{memory_id}", status_code=status.HTTP_204_NO_CONTENT)
@@ -88,3 +98,11 @@ def delete_memory(memory_id: UUID, use_cases: UseCases) -> None:
 @router.get("/tags")
 def list_tags(use_cases: UseCases) -> list[TagCount]:
     return use_cases.list_tags()
+
+
+@router.get("/export")
+def export_memories(response: Response, use_cases: UseCases) -> MemoryExport:
+    filename = f"mnemosyne-{date.today().isoformat()}.json"
+    response.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+    response.headers["Cache-Control"] = "no-store"
+    return MemoryExport(exported_at=utc_now(), memories=use_cases.export())

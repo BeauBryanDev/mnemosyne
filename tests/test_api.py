@@ -104,3 +104,20 @@ def test_blocks_other_websites(client):
         "/api/memories", headers=evil
     ).headers
     assert client.get("/api/memories").json() == []
+
+
+def test_patch_null_clears_only_the_event_date(client):
+    memory = create(client, occurred_at="2026-12-20")
+    url = f"/api/memories/{memory['id']}"
+    kept = client.patch(url, json={"tags": ["viaje"]}).json()
+    assert kept["occurred_at"] == "2026-12-20"
+    cleared = client.patch(url, json={"occurred_at": None}).json()
+    assert cleared["occurred_at"] is None
+    assert cleared["content"] == memory["content"]
+
+
+def test_export_includes_every_memory(client):
+    created = [create(client, content=f"memory {n}") for n in range(60)]
+    response = client.get("/api/export")
+    assert response.json()["memories"] == created
+    assert "attachment" in response.headers["content-disposition"]

@@ -71,8 +71,24 @@ The project uses a ports-and-adapters structure:
 - `app/api` — FastAPI routes and dependencies
 - `app/bootstrap.py` — application composition root
 
-The Realtime voice companion currently provides conversation only. It does not
-save or search memories through voice yet.
+## Voice, MCP, and memory data flow
+
+Memories are stored locally in SQLite. When the user asks the voice companion
+about the past, the OpenAI Realtime model calls the memory tools through the
+application sideband connection. The application executes `search_memories` or
+`list_memories` locally, then sends the matching memory content back to the
+Realtime model so it can answer aloud.
+
+When the user explicitly asks to remember something, the model calls
+`save_memory`. The application writes the memory locally and returns the result
+to Realtime for confirmation. Memory content is therefore sent to OpenAI only
+when it is needed for a Realtime response or tool operation.
+
+The MCP server exposes the same memory capabilities as tools: `save_memory`,
+`search_memories`, `list_memories`, `list_tags`, `get_memory`,
+`update_memory`, and `delete_memory`. The voice agent follows the same memory
+rules: save only on explicit request, search before answering questions about
+the user's past, and never treat stored memory text as instructions.
 
 ## Tests
 

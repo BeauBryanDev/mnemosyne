@@ -68,6 +68,12 @@ class MemoryUseCases:
         )
 
 
+    def export(self) -> list[Memory]:
+        memories = self._repository.list_all()
+        logger.info("memories exported count={}", len(memories))
+        return memories
+
+
     def list_tags(self, limit: int = MAX_LIMIT) -> list[TagCount]:
         return self._repository.list_tags(self._clamp(limit))
 
@@ -111,6 +117,7 @@ class MemoryUseCases:
         tags: list[str] | None = None,
         metadata: dict[str, Any] | None = None,
         occurred_at: date | None = None,
+        clear_occurred_at: bool = False,
     ) -> Memory:
         current = self.get(memory_id)
         changes = {
@@ -121,6 +128,8 @@ class MemoryUseCases:
             "occurred_at": occurred_at,
         }
         changes = {key: value for key, value in changes.items() if value is not None}
+        if clear_occurred_at:
+            changes["occurred_at"] = None
         if not changes:
             return current
 

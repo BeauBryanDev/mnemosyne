@@ -83,6 +83,11 @@ class SqliteMemoryRepository:
         return [self._to_memory(row) for row in rows]
 
 
+    def list_all(self) -> list[Memory]:
+        with self._connect() as db:
+            rows = db.execute("SELECT * FROM memories ORDER BY seq").fetchall()
+        return [self._to_memory(row) for row in rows]
+
     def list_tags(self, limit: int) -> list[TagCount]:
         with self._connect() as db:
             rows = db.execute(
