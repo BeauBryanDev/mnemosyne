@@ -7,19 +7,29 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api import health, memories
+from app.api import health, memories, voice
 from app.application.usecases.memory_usecases import MemoryUseCases
-from app.bootstrap import build_use_cases
+from app.bootstrap import build_use_cases, build_voice
 from app.core.config import get_settings
-from app.domain.models.errors import MemoryNotFoundError
+from app.domain.models.errors import MemoryNotFoundError, VoiceUnavailableError
+from app.domain.ports.voice_gateway import VoiceGateway
 
 LOCAL_HOSTS = ["127.0.0.1", "localhost"]
 
 
-def create_app(use_cases: MemoryUseCases | None = None) -> FastAPI:
+def create_app(
+    use_cases: MemoryUseCases | None = None,
+    voice_gateway: VoiceGateway | None = None,
+) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        app.state.use_cases = use_cases or build_use_cases(get_settings())
+        if use_cases is None:
+            settings = get_settings()
+            app.state.use_cases = build_use_cases(settings)
+            app.state.voice = build_voice(settings)
+        else:
+            app.state.use_cases = use_cases
+            app.state.voice = voice_gateway
         yield
 
     app = FastAPI(title="Mnemosyne", lifespan=lifespan)
@@ -28,12 +38,20 @@ def create_app(use_cases: MemoryUseCases | None = None) -> FastAPI:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOCAL_HOSTS)
     app.include_router(health.router, prefix="/api")
     app.include_router(memories.router, prefix="/api")
+    app.include_router(voice.router, prefix="/api")
 
     @app.exception_handler(MemoryNotFoundError)
     async def memory_not_found(
-        request: Request, error: MemoryNotFoundError
+        request: Request, 
+        error: MemoryNotFoundError
     ) -> JSONResponse:
         return JSONResponse({"detail": str(error)}, status_code=404)
+
+    @app.exception_handler(VoiceUnavailableError)
+    async def voice_unavailable(
+        request: Request, error: VoiceUnavailableError
+    ) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status_code=503)
 
     return app
 

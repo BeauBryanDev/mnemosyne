@@ -1,9 +1,9 @@
 
-
 from app.application.usecases.memory_usecases import MemoryUseCases
 from app.core.config import Settings
 from app.core.logging import setup_logging
 from app.domain.ports.embedding_provider import EmbeddingProvider
+from app.domain.ports.voice_gateway import VoiceGateway
 from app.infrastructure.database.sqlite_memory_repository import (
     SqliteMemoryRepository,
 )
@@ -34,3 +34,15 @@ def build_use_cases(settings: Settings) -> MemoryUseCases:
         embeddings.dimensions
     )
     return MemoryUseCases(repository, embeddings)
+
+
+def build_voice(settings: Settings) -> VoiceGateway | None:
+    if settings.openai_api_key is None:
+        return None
+
+    from openai import AsyncOpenAI
+
+    from app.infrastructure.openai.realtime_voice import OpenAIRealtimeVoice
+
+    client = AsyncOpenAI(api_key=settings.openai_api_key.get_secret_value())
+    return OpenAIRealtimeVoice(client, settings.realtime_model)

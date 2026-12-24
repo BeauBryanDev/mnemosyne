@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Mnemosyne voice test</title>
+  <style>
+    body { font: 18px system-ui; display: grid; place-content: center; gap: 1rem;
+           height: 100vh; margin: 0; text-align: center; background: #0b0d12; color: #e8eaf0; }
+    button { font: inherit; padding: .8rem 2rem; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>Mnemosyne</h1>
+  <button id="toggle">Talk</button>
+  <p id="status" role="status">Idle</p>
+  <audio id="speaker" autoplay></audio>
+  <script>
+    const button = document.getElementById("toggle");
+    const statusText = document.getElementById("status");
+    const speaker = document.getElementById("speaker");
+    const STATES = {
+      "input_audio_buffer.speech_started": "Listening",
+      "input_audio_buffer.speech_stopped": "Thinking",
+      "output_audio_buffer.started": "Speaking",
+      "output_audio_buffer.stopped": "Ready",
+      "output_audio_buffer.cleared": "Listening",
+    };
+    let peer = null;
+    let microphone = null;
+
+    function stop(message = "Idle") {
+      microphone?.getTracks().forEach((track) => track.stop());
+      peer?.close();
+      peer = microphone = null;
+      button.textContent = "Talk";
+      statusText.textContent = message;
+    }
+
+    async function start() {
+      statusText.textContent = "Connecting";
+      microphone = await navigator.mediaDevices.getUserMedia({ audio: true });
+      peer = new RTCPeerConnection();
+      peer.ontrack = (event) => { speaker.srcObject = event.streams[0]; };
+      peer.onconnectionstatechange = () => {
+        if (peer?.connectionState === "failed") stop("Connection lost");
+      };
+      microphone.getTracks().forEach((track) => peer.addTrack(track, microphone));
+
+      const events = peer.createDataChannel("oai-events");
+      events.onopen = () => { statusText.textContent = "Ready"; };
+      events.onmessage = ({ data }) => {
+        const event = JSON.parse(data);
+        if (event.type === "error") console.error(event.error);
+        if (STATES[event.type]) statusText.textContent = STATES[event.type];
+      };
+
+      await peer.setLocalDescription(await peer.createOffer());
+      const response = await fetch("/api/voice/calls", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ sdp: peer.localDescription.sdp }),
+      });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.detail);
+      await peer.setRemoteDescription({ type: "answer", sdp: body.sdp });
+      button.textContent = "Stop";
+    }
+
+    button.onclick = async () => {
+      if (peer) return stop();
+      button.disabled = true;
+      try {
+        await start();
+      } catch (error) {
+        stop(error.message);
+      } finally {
+        button.disabled = false;
+      }
+    };
+  </script>
+</body>
+</html>
