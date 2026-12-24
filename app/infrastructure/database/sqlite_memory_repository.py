@@ -12,6 +12,7 @@ import sqlite_vec
 from app.domain.models.errors import MemoryNotFoundError
 from app.domain.models.memory import Memory
 from app.domain.models.search import MemoryFilter, SearchHit, TagCount
+from app.infrastructure.database.migrations import migrate
 from app.infrastructure.database.schema import SCHEMA
 
 COLUMNS = (
@@ -22,10 +23,14 @@ COLUMNS = (
     "tags",
     "source",
     "metadata",
+    "occurred_at",
     "schema_version",
     "created_at",
     "updated_at",
 )
+
+# Falls back to the local day the memory was saved; created_at is stored in UTC.
+MEMORY_DATE = "COALESCE(m.occurred_at, date(m.created_at, 'localtime'))"
 
 
 class SqliteMemoryRepository:
@@ -35,6 +40,7 @@ class SqliteMemoryRepository:
         db_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with self._connect() as db:
             db.execute("PRAGMA journal_mode = WAL")
+            migrate(db, db_path)
             db.executescript(SCHEMA)
             self._check_embedding_model(db, f"{model_name}:{dimensions}")
 
@@ -175,11 +181,11 @@ class SqliteMemoryRepository:
             clauses.append("m.memory_type = ?")
             params.append(filters.memory_type.value)
         if filters.date_from:
-            clauses.append("m.created_at >= ?")
-            params.append(SqliteMemoryRepository._timestamp(filters.date_from))
+            clauses.append(f"{MEMORY_DATE} >= ?")
+            params.append(filters.date_from.isoformat())
         if filters.date_to:
-            clauses.append("m.created_at <= ?")
-            params.append(SqliteMemoryRepository._timestamp(filters.date_to))
+            clauses.append(f"{MEMORY_DATE} <= ?")
+            params.append(filters.date_to.isoformat())
         if filters.tag:
             clauses.append("EXISTS (SELECT 1 FROM json_each(m.tags) WHERE value = ?)")
             params.append(filters.tag.strip().lower())

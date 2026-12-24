@@ -1,4 +1,5 @@
 
+from datetime import date
 from typing import Any
 from uuid import UUID
 
@@ -34,6 +35,7 @@ class MemoryUseCases:
         source: MemorySource = MemorySource.TEXT,
         transcript: str | None = None,
         metadata: dict[str, Any] | None = None,
+        occurred_at: date | None = None,
     ) -> Memory:
         memory = Memory(
             content=content,
@@ -42,6 +44,7 @@ class MemoryUseCases:
             source=source,
             transcript=transcript,
             metadata=metadata or {},
+            occurred_at=occurred_at,
         )
         self._repository.add(memory, self._embeddings.embed_document(memory.content))
         logger.info("memory saved id={}", memory.id)
@@ -104,6 +107,7 @@ class MemoryUseCases:
         memory_type: MemoryType | None = None,
         tags: list[str] | None = None,
         metadata: dict[str, Any] | None = None,
+        occurred_at: date | None = None,
     ) -> Memory:
         current = self.get(memory_id)
         changes = {
@@ -111,6 +115,7 @@ class MemoryUseCases:
             "memory_type": memory_type,
             "tags": tags,
             "metadata": metadata,
+            "occurred_at": occurred_at,
         }
         changes = {key: value for key, value in changes.items() if value is not None}
         if not changes:

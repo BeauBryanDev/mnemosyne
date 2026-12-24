@@ -13,6 +13,7 @@ CREATE TABLE IF NOT EXISTS memories (
     tags TEXT NOT NULL DEFAULT '[]',
     source TEXT NOT NULL,
     metadata TEXT NOT NULL DEFAULT '{}',
+    occurred_at TEXT,
     schema_version INTEGER NOT NULL,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL

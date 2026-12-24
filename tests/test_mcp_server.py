@@ -108,3 +108,23 @@ async def test_rejects_invalid_arguments(server):
         )
 
     assert result.is_error
+
+
+@pytest.mark.asyncio
+async def test_occurred_at_can_be_set_later_and_filtered(server):
+    day = "2026-12-20"
+    async with Client(server) as client:
+        saved = await client.call_tool(
+            "save_memory", {"content": "Cena en Barichara", "memory_type": "experience"}
+        )
+        assert saved.structured_content["occurred_at"] is None
+
+        await client.call_tool(
+            "update_memory",
+            {"memory_id": saved.structured_content["id"], "occurred_at": day},
+        )
+        found = await client.call_tool(
+            "search_memories", {"query": "cena", "date_from": day, "date_to": day}
+        )
+
+    assert found.structured_content["result"][0]["occurred_at"] == day

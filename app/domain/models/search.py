@@ -1,12 +1,14 @@
-from pydantic import AwareDatetime, BaseModel, field_validator
+from datetime import date
+
+from pydantic import BaseModel, field_validator
 
 from app.domain.models.memory import Memory, MemoryType
 
 
 class MemoryFilter(BaseModel):
     memory_type: MemoryType | None = None
-    date_from: AwareDatetime | None = None
-    date_to: AwareDatetime | None = None
+    date_from: date | None = None
+    date_to: date | None = None
     tag: str | None = None
     
     

@@ -1,5 +1,5 @@
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
@@ -42,7 +42,7 @@ def test_filters(repo):
     new = make("new", tags=["work"])
     repo.add(old, [1.0, 0.0, 0.0])
     repo.add(new, [1.0, 0.0, 0.0])
-    recent = MemoryFilter(date_from=datetime.now(UTC) - timedelta(days=1))
+    recent = MemoryFilter(date_from=date.today() - timedelta(days=1))
     assert [m.id for m in repo.list_recent(recent, 5)] == [new.id]
     assert [m.id for m in repo.list_recent(MemoryFilter(tag="WORK"), 5)] == [new.id]
 

@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from typing import Any
 from uuid import UUID, uuid4
@@ -42,7 +42,8 @@ class Memory(BaseModel):
     tags: list[str] = Field(default_factory=list)
     source: MemorySource = MemorySource.TEXT
     metadata: dict[str, Any] = Field(default_factory=dict)
-    schema_version: int = 1
+    occurred_at: date | None = None
+    schema_version: int = 2
     created_at: AwareDatetime = Field(default_factory=utc_now)
     updated_at: AwareDatetime = Field(default_factory=utc_now)
 
