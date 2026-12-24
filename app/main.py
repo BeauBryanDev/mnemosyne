@@ -26,11 +26,13 @@ def create_app(
         if use_cases is None:
             settings = get_settings()
             app.state.use_cases = build_use_cases(settings)
-            app.state.voice = build_voice(settings)
+            app.state.voice = build_voice(settings, app.state.use_cases)
         else:
             app.state.use_cases = use_cases
             app.state.voice = voice_gateway
         yield
+        if app.state.voice is not None:
+            await app.state.voice.close()
 
     app = FastAPI(title="Mnemosyne", lifespan=lifespan)
     # There is no login, so requests that reach us through another domain name
@@ -60,4 +62,5 @@ app = create_app()
 
 
 if __name__ == "__main__":
+    
     uvicorn.run(app, host="127.0.0.1", port=get_settings().web_port, access_log=False)

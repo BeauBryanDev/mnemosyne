@@ -36,13 +36,18 @@ def build_use_cases(settings: Settings) -> MemoryUseCases:
     return MemoryUseCases(repository, embeddings)
 
 
-def build_voice(settings: Settings) -> VoiceGateway | None:
+def build_voice(
+    settings: Settings, use_cases: MemoryUseCases
+) -> VoiceGateway | None:
     if settings.openai_api_key is None:
         return None
 
     from openai import AsyncOpenAI
 
+    from app.application.agent.memory_agent import MemoryAgent
     from app.infrastructure.openai.realtime_voice import OpenAIRealtimeVoice
 
     client = AsyncOpenAI(api_key=settings.openai_api_key.get_secret_value())
-    return OpenAIRealtimeVoice(client, settings.realtime_model)
+    return OpenAIRealtimeVoice(
+        client, settings.realtime_model, MemoryAgent(use_cases)
+    )
