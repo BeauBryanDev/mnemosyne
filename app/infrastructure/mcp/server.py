@@ -12,7 +12,7 @@ from pydantic import AwareDatetime, BaseModel, Field
 from app.application.usecases.memory_usecases import MAX_LIMIT, MemoryUseCases
 from app.domain.models.errors import MemoryNotFoundError
 from app.domain.models.memory import Memory, MemoryType
-from app.domain.models.search import MemoryFilter
+from app.domain.models.search import MemoryFilter, TagCount
 
 INSTRUCTIONS = """\
 Mnemosyne is the user's private, long-term personal memory.
@@ -108,6 +108,14 @@ def create_server(use_cases: MemoryUseCases) -> MCPServer:
         return [MemoryView.from_memory(memory) for memory in memories]
 
     @server.tool(annotations=READ_ONLY)
+    def list_tags(limit: Limit = MAX_LIMIT) -> list[TagCount]:
+        """List tags with their memory counts, most used first.
+
+        Check it before saving, to reuse tags instead of near-duplicates.
+        """
+        return use_cases.list_tags(limit)
+
+    @server.tool(annotations=READ_ONLY)
     def get_memory(memory_id: UUID) -> MemoryView:
         """Read one memory by its id."""
         with _reported_errors():
@@ -119,10 +127,16 @@ def create_server(use_cases: MemoryUseCases) -> MCPServer:
         content: Content | None = None,
         memory_type: MemoryType | None = None,
         tags: list[str] | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> MemoryView:
-        """Replace fields of a memory; omitted fields stay unchanged."""
+        """Replace fields of a memory; omitted fields stay unchanged.
+
+        Tags and metadata are replaced whole, not merged.
+        """
         with _reported_errors():
-            memory = use_cases.update(memory_id, content, memory_type, tags)
+            memory = use_cases.update(
+                memory_id, content, memory_type, tags, metadata
+            )
             return MemoryView.from_memory(memory)
 
     @server.tool(annotations=DESTRUCTIVE)

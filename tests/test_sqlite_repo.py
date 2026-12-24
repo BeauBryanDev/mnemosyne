@@ -47,6 +47,17 @@ def test_filters(repo):
     assert [m.id for m in repo.list_recent(MemoryFilter(tag="WORK"), 5)] == [new.id]
 
 
+def test_list_tags_counts_most_used_first(repo):
+    assert repo.list_tags(5) == []
+    repo.add(make("one", tags=["viaje", "café"]), [1.0, 0.0, 0.0])
+    repo.add(make("two", tags=["viaje", "arte"]), [1.0, 0.0, 0.0])
+    repo.add(make("three"), [1.0, 0.0, 0.0])
+
+    counts = [(item.tag, item.count) for item in repo.list_tags(5)]
+    assert counts == [("viaje", 2), ("arte", 1), ("café", 1)]
+    assert len(repo.list_tags(1)) == 1
+
+
 def test_update_refreshes_text_index(repo):
     memory = make("cafe amargo")
     repo.add(memory, [1.0, 0.0, 0.0])

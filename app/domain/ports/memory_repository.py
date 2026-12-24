@@ -3,7 +3,7 @@ from typing import Protocol
 from uuid import UUID
 
 from app.domain.models.memory import Memory
-from app.domain.models.search import MemoryFilter, SearchHit
+from app.domain.models.search import MemoryFilter, SearchHit, TagCount
 
 
 class MemoryRepository(Protocol):
@@ -14,6 +14,8 @@ class MemoryRepository(Protocol):
     def list_recent(
         self, filters: MemoryFilter, limit: int
     ) -> list[Memory]: ...
+
+    def list_tags(self, limit: int) -> list[TagCount]: ...
 
     def update(self, memory: Memory, embedding: list[float] | None) -> None: ...
 

@@ -35,12 +35,14 @@ async def test_exposes_tools_and_marks_delete_as_destructive(server):
         "save_memory",
         "search_memories",
         "list_memories",
+        "list_tags",
         "get_memory",
         "update_memory",
         "delete_memory",
     }
     assert tools["delete_memory"].annotations.destructive_hint is True
     assert tools["search_memories"].annotations.read_only_hint is True
+    assert tools["list_tags"].annotations.read_only_hint is True
 
 
 @pytest.mark.asyncio
@@ -71,6 +73,31 @@ async def test_memory_lifecycle(server):
 
     assert missing.is_error
     assert "does not exist" in missing.content[0].text
+
+
+@pytest.mark.asyncio
+async def test_update_metadata_and_list_tags(server):
+    async with Client(server) as client:
+        saved = await client.call_tool(
+            "save_memory",
+            {
+                "content": "Visite Barichara",
+                "memory_type": "experience",
+                "tags": ["Viaje"],
+            },
+        )
+        updated = await client.call_tool(
+            "update_memory",
+            {
+                "memory_id": saved.structured_content["id"],
+                "metadata": {"place": "Barichara"},
+            },
+        )
+        tags = await client.call_tool("list_tags", {})
+
+    assert updated.structured_content["metadata"] == {"place": "Barichara"}
+    assert updated.structured_content["content"] == "Visite Barichara"
+    assert tags.structured_content["result"] == [{"tag": "viaje", "count": 1}]
 
 
 @pytest.mark.asyncio

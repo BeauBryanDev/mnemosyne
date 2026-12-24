@@ -65,6 +65,21 @@ def test_update_embeds_again_only_when_content_changes(usecases, embeddings):
     assert updated.updated_at > memory.updated_at
 
 
+def test_update_replaces_metadata_without_embedding(usecases, embeddings):
+    memory = usecases.save(
+        "Comprar arroz", MemoryType.FACT, metadata={"shop": "Exito"}
+    )
+    usecases.update(memory.id, tags=["mercado"])
+    assert usecases.get(memory.id).metadata == {"shop": "Exito"}
+
+    usecases.update(memory.id, metadata={"city": "Armenia"})
+    assert usecases.get(memory.id).metadata == {"city": "Armenia"}
+
+    usecases.update(memory.id, metadata={})
+    assert usecases.get(memory.id).metadata == {}
+    assert embeddings.document_calls == 1
+
+
 def test_missing_memory_raises(usecases):
     with pytest.raises(MemoryNotFoundError):
         usecases.delete(uuid4())

@@ -11,7 +11,7 @@ import sqlite_vec
 
 from app.domain.models.errors import MemoryNotFoundError
 from app.domain.models.memory import Memory
-from app.domain.models.search import MemoryFilter, SearchHit
+from app.domain.models.search import MemoryFilter, SearchHit, TagCount
 from app.infrastructure.database.schema import SCHEMA
 
 COLUMNS = (
@@ -67,6 +67,16 @@ class SqliteMemoryRepository:
                 [*params, limit],
             ).fetchall()
         return [self._to_memory(row) for row in rows]
+
+    def list_tags(self, limit: int) -> list[TagCount]:
+        with self._connect() as db:
+            rows = db.execute(
+                "SELECT t.value AS tag, COUNT(*) AS count "
+                "FROM memories m, json_each(m.tags) t "
+                "GROUP BY t.value ORDER BY count DESC, tag LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [TagCount(tag=row["tag"], count=row["count"]) for row in rows]
 
     def update(self, memory: Memory, embedding: list[float] | None) -> None:
         row = self._to_row(memory)

@@ -21,3 +21,8 @@ class MemoryFilter(BaseModel):
 class SearchHit(BaseModel):
     memory: Memory
     score: float
+
+
+class TagCount(BaseModel):
+    tag: str
+    count: int

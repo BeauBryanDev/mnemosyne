@@ -8,7 +8,7 @@ from app.application.services.keywords import extract_keywords
 from app.application.services.rank_fusion import reciprocal_rank_fusion
 from app.domain.models.errors import MemoryNotFoundError
 from app.domain.models.memory import Memory, MemorySource, MemoryType, utc_now
-from app.domain.models.search import MemoryFilter, SearchHit
+from app.domain.models.search import MemoryFilter, SearchHit, TagCount
 from app.domain.ports.embedding_provider import EmbeddingProvider
 from app.domain.ports.memory_repository import MemoryRepository
 
@@ -62,6 +62,10 @@ class MemoryUseCases:
         return self._repository.list_recent(filters or MemoryFilter(), self._clamp(limit))
 
 
+    def list_tags(self, limit: int = MAX_LIMIT) -> list[TagCount]:
+        return self._repository.list_tags(self._clamp(limit))
+
+
     def search(
         self, query: str, 
         filters: MemoryFilter | None = None, 
@@ -99,11 +103,15 @@ class MemoryUseCases:
         content: str | None = None,
         memory_type: MemoryType | None = None,
         tags: list[str] | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> Memory:
         current = self.get(memory_id)
-        changes = {"content": content, 
-                   "memory_type": memory_type, 
-                   "tags": tags}
+        changes = {
+            "content": content,
+            "memory_type": memory_type,
+            "tags": tags,
+            "metadata": metadata,
+        }
         changes = {key: value for key, value in changes.items() if value is not None}
         if not changes:
             return current
