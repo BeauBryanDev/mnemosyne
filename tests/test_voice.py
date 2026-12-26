@@ -133,6 +133,22 @@ def test_agent_reports_bad_requests_without_saving(agent, use_cases):
     assert use_cases.list_recent() == []
 
 
+def test_agent_can_only_propose_a_deletion(agent, use_cases):
+    memory = use_cases.save("Cena en Barichara", "experience")
+    found = run(agent, "search_memories", query="cena")["memories"]
+    assert found[0]["id"] == str(memory.id)
+
+    proposal = run(agent, "propose_deletion", memory_id=found[0]["id"])
+    assert proposal["memory"]["content"] == "Cena en Barichara"
+    assert use_cases.get(memory.id) == memory
+    assert not [
+        tool for tool in agent.tool_definitions() if tool["name"].startswith("delete")
+    ]
+
+    use_cases.delete(memory.id)
+    assert "error" in run(agent, "propose_deletion", memory_id=found[0]["id"])
+
+
 def test_agent_definitions_are_flat_and_prompt_knows_today(agent):
     definitions = json.dumps(agent.tool_definitions())
     assert "$ref" not in definitions

@@ -3,12 +3,14 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
+from uuid import UUID
 
 from loguru import logger
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from app.application.agent.prompt import build_prompt
 from app.application.usecases.memory_usecases import MemoryUseCases
+from app.domain.models.errors import MemoryNotFoundError
 from app.domain.models.memory import Memory, MemorySource, MemoryType
 from app.domain.models.search import MemoryFilter
 
@@ -62,6 +64,10 @@ class SearchArguments(ListArguments):
     query: str = Field(min_length=1, description="What to look for, by meaning")
 
 
+class ProposeDeletionArguments(ToolArguments):
+    memory_id: UUID = Field(description="The id returned by search or list")
+
+
 @dataclass(frozen=True)
 class Tool:
     description: str
@@ -90,6 +96,12 @@ class MemoryAgent:
                 "about a day or period without a specific topic.",
                 ListArguments,
                 self._list,
+            ),
+            "propose_deletion": Tool(
+                "Show the user a card with one memory and a Delete button. It "
+                "deletes nothing: only the user can, by pressing the button.",
+                ProposeDeletionArguments,
+                self._propose_deletion,
             ),
         }
 
@@ -129,6 +141,9 @@ class MemoryAgent:
             ]
             return _to_json({"error": "Invalid arguments", "problems": problems})
         
+        except MemoryNotFoundError:
+            return _to_json({"error": "That memory does not exist"})
+        
         except Exception as error:
             logger.error("tool failed name={} error={}", name, type(error).__name__)
             return _to_json({"error": "The tool failed; nothing was confirmed"})
@@ -160,8 +175,14 @@ class MemoryAgent:
         return {"memories": [_to_view(memory) for memory in memories]}
 
 
+    def _propose_deletion(self, arguments: ProposeDeletionArguments) -> dict[str, Any]:
+        memory = self._use_cases.get(arguments.memory_id)
+        return {"status": "card shown, not deleted", "memory": _to_view(memory)}
+
+
 def _to_view(memory: Memory) -> dict[str, Any]:
     return {
+        "id": memory.id,
         "content": memory.content,
         "memory_type": memory.memory_type,
         "tags": memory.tags,

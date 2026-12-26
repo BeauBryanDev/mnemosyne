@@ -46,11 +46,34 @@ async function openCall(_url: RequestInfo | URL, init?: RequestInit) {
   return new Response(body.sdp)
 }
 
+type ProviderResponse = {
+  status?: string
+  output?: { type?: string; name?: string; arguments?: string }[]
+}
+
+// Same rule as the backend: an interrupted response is not a request.
+function proposedDeletions(response: ProviderResponse): string[] {
+  if (response.status !== 'completed') return []
+  return (response.output ?? [])
+    .filter((item) => item.type === 'function_call' && item.name === 'propose_deletion')
+    .flatMap((item) => {
+      try {
+        const id = JSON.parse(item.arguments ?? '').memory_id
+        return typeof id === 'string' ? [id] : []
+      } catch {
+        return []
+      }
+    })
+}
+
 /** orb-ui measures the audio and tracks the states; this adds what it cannot see. */
 export function createVoiceAdapter(
   onRemembering: (remembering: boolean) => void,
   onCaption: (caption: string) => void,
+  onDeletionProposed: (memoryId: string) => void,
 ) {
+  let events: RTCDataChannel | null = null
+
   function createPeerConnection() {
     let caption = ''
     let captionItem = ''
@@ -59,6 +82,7 @@ export function createVoiceAdapter(
     const createDataChannel = peer.createDataChannel.bind(peer)
     peer.createDataChannel = (label, options) => {
       const channel = createDataChannel(label, options)
+      events = channel
       channel.addEventListener('message', (message) => {
         const event = JSON.parse(String(message.data))
         if (event.type === 'error') {
@@ -67,6 +91,8 @@ export function createVoiceAdapter(
           message.stopImmediatePropagation()
         } else if (event.type === 'response.function_call_arguments.done') {
           onRemembering(true)
+        } else if (event.type === 'response.done') {
+          proposedDeletions(event.response).forEach(onDeletionProposed)
         } else if (event.type === 'response.output_audio_transcript.delta') {
           if (event.response_id === interruptedResponse) return
           caption = event.item_id === captionItem ? caption + event.delta : event.delta
@@ -92,12 +118,25 @@ export function createVoiceAdapter(
     return peer
   }
 
-  return createOpenAIRealtimeAdapter({
+  const adapter = createOpenAIRealtimeAdapter({
     // Required by orb-ui, unused here: the real key never leaves the backend.
     getClientSecret: async () => 'held-by-the-backend',
     getUserMedia: requestMicrophone,
     fetch: openCall,
     createPeerConnection,
   })
+
+  // Adds a note to the conversation without making the agent speak.
+  function tellAgent(text: string) {
+    if (events?.readyState !== 'open') return
+    events.send(
+      JSON.stringify({
+        type: 'conversation.item.create',
+        item: { type: 'message', role: 'system', content: [{ type: 'input_text', text }] },
+      }),
+    )
+  }
+
+  return { adapter, tellAgent }
 }
 
