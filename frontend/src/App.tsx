@@ -1,12 +1,25 @@
+import MemoryCard from './components/memory/MemoryCard'
 import MemoryOrb from './components/orb/MemoryOrb'
 import MemoryPool from './components/orb/MemoryPool'
 import Captions from './components/voice/Captions'
 import { STATE_LABELS } from './components/voice/state'
+import { useDeletions } from './hooks/useDeletions'
 import { useVoice } from './hooks/useVoice'
 
 export default function App() {
-  const { adapter, state, caption, error, start, stop } = useVoice()
+  const deletions = useDeletions()
+  const { adapter, state, caption, error, start, stop, tellAgent } = useVoice(deletions.propose)
   const active = state !== 'idle' && state !== 'error'
+
+  const confirmDeletion = async () => {
+    const id = deletions.current?.id
+    if (await deletions.confirm()) tellAgent(`The user deleted memory ${id}.`)
+  }
+
+  const keepMemory = () => {
+    tellAgent(`The user chose to keep memory ${deletions.current?.id}.`)
+    deletions.dismiss()
+  }
 
   return (
     <div className="flex min-h-dvh flex-col px-6 py-6 sm:px-10">
@@ -31,6 +44,22 @@ export default function App() {
           </p>
         )}
       </main>
+
+      <div
+        aria-live="polite"
+        className="fixed inset-x-0 bottom-0 z-10 lg:inset-x-auto lg:bottom-auto lg:right-10 lg:top-1/2 lg:w-80 lg:-translate-y-1/2"
+      >
+        {deletions.current && (
+          <MemoryCard
+            key={deletions.current.id}
+            memory={deletions.current}
+            deleting={deletions.deleting}
+            error={deletions.error}
+            onDelete={confirmDeletion}
+            onKeep={keepMemory}
+          />
+        )}
+      </div>
 
       <footer className="max-w-xl self-center text-center text-silver/80">
         Your memories are stored on this computer. While you talk, your voice and the memories it

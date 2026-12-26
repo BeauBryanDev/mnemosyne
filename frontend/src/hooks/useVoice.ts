@@ -3,10 +3,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { VoiceState } from '../components/voice/state'
 import { createVoiceAdapter, VoiceError } from '../services/voice'
 
-export function useVoice() {
+export function useVoice(onDeletionProposed: (memoryId: string) => void) {
   const [remembering, setRemembering] = useState(false)
   const [caption, setCaption] = useState('')
-  const [adapter] = useState(() => createVoiceAdapter(setRemembering, setCaption))
+  const [{ adapter, tellAgent }] = useState(() =>
+    createVoiceAdapter(setRemembering, setCaption, onDeletionProposed),
+  )
   const [orbState, setOrbState] = useState<OrbState>('idle')
   const [error, setError] = useState<string | null>(null)
   const inCall = useRef(false)
@@ -53,6 +55,6 @@ export function useVoice() {
   else if (remembering && (orbState === 'thinking' || orbState === 'listening')) {
     state = 'remembering'
   }
-  return { adapter, state, caption, error, start, stop }
+  return { adapter, state, caption, error, start, stop, tellAgent }
 }
 
