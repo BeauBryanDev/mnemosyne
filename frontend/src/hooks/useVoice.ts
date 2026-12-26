@@ -5,7 +5,8 @@ import { createVoiceAdapter, VoiceError } from '../services/voice'
 
 export function useVoice() {
   const [remembering, setRemembering] = useState(false)
-  const [adapter] = useState(() => createVoiceAdapter(setRemembering))
+  const [caption, setCaption] = useState('')
+  const [adapter] = useState(() => createVoiceAdapter(setRemembering, setCaption))
   const [orbState, setOrbState] = useState<OrbState>('idle')
   const [error, setError] = useState<string | null>(null)
   const inCall = useRef(false)
@@ -13,11 +14,13 @@ export function useVoice() {
   const stop = useCallback(() => {
     inCall.current = false
     setRemembering(false)
+    setCaption('')
     void adapter.stop()
   }, [adapter])
 
   const start = useCallback(async () => {
     setError(null)
+    setCaption('')
     try {
       await adapter.start()
       inCall.current = true
@@ -50,6 +53,6 @@ export function useVoice() {
   else if (remembering && (orbState === 'thinking' || orbState === 'listening')) {
     state = 'remembering'
   }
-  return { adapter, state, error, start, stop }
+  return { adapter, state, caption, error, start, stop }
 }
 

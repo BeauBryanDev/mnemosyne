@@ -47,8 +47,14 @@ async function openCall(_url: RequestInfo | URL, init?: RequestInit) {
 }
 
 /** orb-ui measures the audio and tracks the states; this adds what it cannot see. */
-export function createVoiceAdapter(onRemembering: (remembering: boolean) => void) {
+export function createVoiceAdapter(
+  onRemembering: (remembering: boolean) => void,
+  onCaption: (caption: string) => void,
+) {
   function createPeerConnection() {
+    let caption = ''
+    let captionItem = ''
+    let interruptedResponse = ''
     const peer = new RTCPeerConnection()
     const createDataChannel = peer.createDataChannel.bind(peer)
     peer.createDataChannel = (label, options) => {
@@ -61,6 +67,19 @@ export function createVoiceAdapter(onRemembering: (remembering: boolean) => void
           message.stopImmediatePropagation()
         } else if (event.type === 'response.function_call_arguments.done') {
           onRemembering(true)
+        } else if (event.type === 'response.output_audio_transcript.delta') {
+          if (event.response_id === interruptedResponse) return
+          caption = event.item_id === captionItem ? caption + event.delta : event.delta
+          captionItem = event.item_id
+          onCaption(caption)
+        } else if (event.type === 'response.output_audio_transcript.done') {
+          if (event.response_id === interruptedResponse) return
+          caption = event.transcript
+          captionItem = event.item_id
+          onCaption(caption)
+        } else if (event.type === 'output_audio_buffer.cleared') {
+          // The user cut the answer short: text still on its way was never heard.
+          interruptedResponse = event.response_id
         } else if (
           event.type === 'output_audio_buffer.started' ||
           event.type === 'input_audio_buffer.speech_started'

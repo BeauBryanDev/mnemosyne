@@ -1,10 +1,11 @@
 import MemoryOrb from './components/orb/MemoryOrb'
 import MemoryPool from './components/orb/MemoryPool'
+import Captions from './components/voice/Captions'
 import { STATE_LABELS } from './components/voice/state'
 import { useVoice } from './hooks/useVoice'
 
 export default function App() {
-  const { adapter, state, error, start, stop } = useVoice()
+  const { adapter, state, caption, error, start, stop } = useVoice()
   const active = state !== 'idle' && state !== 'error'
 
   return (
@@ -19,12 +20,16 @@ export default function App() {
         <p role="status" className="mt-12 font-display text-3xl text-moonlight">
           {STATE_LABELS[state]}
         </p>
-        <p
-          role={error ? 'alert' : undefined}
-          className={`mt-3 min-h-14 max-w-md text-center text-lg ${error ? 'text-ember' : 'text-silver'}`}
-        >
-          {error ?? (active ? 'Touch it again to end.' : 'Ask about a day, a place or a person.')}
-        </p>
+        {caption && !error ? (
+          <Captions text={caption} />
+        ) : (
+          <p
+            role={error ? 'alert' : undefined}
+            className={`mt-3 h-28 max-w-md text-center text-lg ${error ? 'text-ember' : 'text-silver'}`}
+          >
+            {error ?? (active ? 'Touch it again to end.' : 'Ask about a day, a place or a person.')}
+          </p>
+        )}
       </main>
 
       <footer className="max-w-xl self-center text-center text-silver/80">
