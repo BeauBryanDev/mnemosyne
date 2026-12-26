@@ -20,6 +20,7 @@ retrieving thoughts, ideas, experiences, and facts by text or voice.
 ## Installation
 
 ```bash
+python -m venv dorth
 source dorth/bin/activate
 pip install -r requirements.txt
 cp eg.env .env

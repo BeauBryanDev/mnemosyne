@@ -148,7 +148,9 @@ class MemoryAgent:
 
     def _search(self, arguments: SearchArguments) -> dict[str, Any]:
         hits = self._use_cases.search(
-            arguments.query, arguments.filters(), arguments.limit
+            arguments.query, 
+            arguments.filters(), 
+            arguments.limit
         )
         return {"memories": [_to_view(hit.memory) for hit in hits]}
 

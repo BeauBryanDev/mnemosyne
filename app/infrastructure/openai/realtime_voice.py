@@ -37,7 +37,8 @@ class OpenAIRealtimeVoice:
     async def start_call(self, offer_sdp: str) -> VoiceCall:
         try:
             answer = await self._client.realtime.calls.create(
-                sdp=offer_sdp, session=self._session()
+                sdp=offer_sdp, 
+                session=self._session()
             )
         except (APIConnectionError, APIStatusError) as error:
             # The provider's message can contain part of the API key.
@@ -57,14 +58,17 @@ class OpenAIRealtimeVoice:
         self._calls[call_id] = task
         task.add_done_callback(lambda _: self._calls.pop(call_id, None))
         logger.info("voice call started")
+        
         return VoiceCall(call_id=call_id, answer_sdp=answer.text)
 
     async def close(self) -> None:
         calls = dict(self._calls)
         for task in calls.values():
             task.cancel()
+            
         await asyncio.gather(*calls.values(), return_exceptions=True)
         await asyncio.gather(*(self._hang_up(call_id) for call_id in calls))
+
 
     async def _attend(self, call_id: str) -> None:
         try:
@@ -79,10 +83,12 @@ class OpenAIRealtimeVoice:
         # A call without tools could only pretend to remember, so end it.
         await self._hang_up(call_id)
 
+
     async def _hang_up(self, call_id: str) -> None:
         with suppress(OpenAIError):
             await self._client.realtime.calls.hangup(call_id)
         logger.info("voice call ended")
+
 
     async def _connect(self, call_id: str) -> AsyncRealtimeConnection:
         # The call may take a moment to accept a second connection.
@@ -94,12 +100,14 @@ class OpenAIRealtimeVoice:
                 failure = error
         raise failure
 
+
     async def _serve_tools(self, connection: AsyncRealtimeConnection) -> None:
         async for event in connection:
             if event.type == "error":
                 logger.warning("voice provider error code={}", event.error.code)
             elif event.type == "response.done":
                 await self._answer_tool_calls(connection, event.response)
+
 
     async def _answer_tool_calls(self, connection, response) -> None:
         # An interrupted response may hold a request the user cut short.
@@ -119,6 +127,7 @@ class OpenAIRealtimeVoice:
             )
         if requests:
             await connection.response.create()
+
 
     def _session(self) -> dict:
         return {
