@@ -1,43 +1,55 @@
-import { Orb, type OrbThemeName } from 'orb-ui'
-import { STATE_LABELS, type VoiceState } from '../voice/state'
+import { defineOrbTheme, Orb, type OrbAdapter } from 'orb-ui'
+import { useMemo } from 'react'
+
+const SILVER_MIST = defineOrbTheme({
+  name: 'cloud',
+  preset: 'expressive',
+  appearance: {
+    deepColor: '#3a3a3e',
+    upperColor: '#8a8a90',
+    lowerColor: '#c4c4c8',
+    highlightColor: '#f5f5f6',
+    launchColor: '#a6a6ab',
+    spinnerColor: '#e2e2e5',
+  },
+  geometry: { diameterRatio: 0.72, idleDotScale: 0.8 },
+})
+
+const RESTING_SURFACE =
+  'radial-gradient(circle at 36% 28%, #f5f5f6 0%, #c4c4c8 26%, #8a8a90 55%, #3a3a3e 100%)'
 
 type Props = {
-  state: VoiceState
-  inputVolume?: number
-  outputVolume?: number
-  theme?: OrbThemeName
+  adapter: OrbAdapter
+  active: boolean
   onStart: () => void
   onStop: () => void
 }
 
-// The only file that knows about orb-ui, so the visual can be replaced here.
-export default function MemoryOrb({
-  state,
-  inputVolume = 0,
-  outputVolume = 0,
-  theme = 'cloud',
-  onStart,
-  onStop,
-}: Props) {
+// The only component that knows about orb-ui, so the visual can be replaced here.
+export default function MemoryOrb({ adapter, active, onStart, onStop }: Props) {
+  // The cloud disappears on errors; at rest it stays visible and can be touched again.
+  const visible = useMemo<OrbAdapter>(
+    () => ({
+      subscribe: (listener) =>
+        adapter.subscribe((signal) =>
+          listener(signal.state === 'error' ? { state: 'idle' } : signal),
+        ),
+    }),
+    [adapter],
+  )
+
   return (
-    <div className="flex flex-col items-center gap-6">
+    <div className={active ? undefined : 'orb-resting'}>
       <Orb
-        signal={{
-          state: state === 'remembering' ? 'thinking' : state,
-          inputVolume,
-          outputVolume,
-        }}
-        theme={theme}
-        size={280}
+        adapter={visible}
+        theme={SILVER_MIST}
+        size={340}
+        className="orb"
+        slotProps={{ launch: { style: { background: RESTING_SURFACE } } }}
         onStart={onStart}
         onStop={onStop}
-        aria-label={state === 'idle' ? 'Start talking' : 'Stop talking'}
+        aria-label={active ? 'End the conversation' : 'Start talking'}
       />
-      <p role="status" className="text-sm tracking-widest text-slate-400">
-        {STATE_LABELS[state]}
-      </p>
     </div>
   )
 }
-
-

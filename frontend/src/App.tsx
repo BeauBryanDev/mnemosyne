@@ -1,64 +1,37 @@
-import { useState } from 'react'
 import MemoryOrb from './components/orb/MemoryOrb'
-import { STATE_LABELS, type VoiceState } from './components/voice/state'
+import MemoryPool from './components/orb/MemoryPool'
+import { STATE_LABELS } from './components/voice/state'
+import { useVoice } from './hooks/useVoice'
 
-const THEMES = ['cloud', 'radial', 'circle', 'bars'] as const
-const STATES = Object.keys(STATE_LABELS) as VoiceState[]
-
-// Temporary preview: the controls go away once the voice drives the state.
 export default function App() {
-  const [state, setState] = useState<VoiceState>('idle')
-  const [theme, setTheme] = useState<(typeof THEMES)[number]>('cloud')
-  const [volume, setVolume] = useState(0.5)
+  const { adapter, state, error, start, stop } = useVoice()
+  const active = state !== 'idle' && state !== 'error'
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-10">
-      <h1 className="text-3xl font-light tracking-widest">Mnemosyne</h1>
-      <MemoryOrb
-        state={state}
-        theme={theme}
-        inputVolume={volume}
-        outputVolume={volume}
-        onStart={() => setState('listening')}
-        onStop={() => setState('idle')}
-      />
-      <div className="flex flex-wrap justify-center gap-4 text-sm">
-        <label>
-          Theme{' '}
-          <select
-            className="rounded bg-slate-800 p-2"
-            value={theme}
-            onChange={(event) => setTheme(event.target.value as typeof theme)}
-          >
-            {THEMES.map((name) => (
-              <option key={name}>{name}</option>
-            ))}
-          </select>
-        </label>
-        <label>
-          State{' '}
-          <select
-            className="rounded bg-slate-800 p-2"
-            value={state}
-            onChange={(event) => setState(event.target.value as VoiceState)}
-          >
-            {STATES.map((name) => (
-              <option key={name}>{name}</option>
-            ))}
-          </select>
-        </label>
-        <label className="flex items-center gap-2">
-          Volume
-          <input
-            type="range"
-            min="0"
-            max="1"
-            step="0.05"
-            value={volume}
-            onChange={(event) => setVolume(Number(event.target.value))}
-          />
-        </label>
-      </div>
-    </main>
+    <div className="flex min-h-dvh flex-col px-6 py-6 sm:px-10">
+      <header className="font-display text-xl text-silver">Mnemosyne</header>
+
+      <main className="flex flex-1 flex-col items-center justify-center">
+        <div className="relative">
+          <MemoryPool adapter={adapter} />
+          <MemoryOrb adapter={adapter} active={active} onStart={start} onStop={stop} />
+        </div>
+        <p role="status" className="mt-12 font-display text-3xl text-moonlight">
+          {STATE_LABELS[state]}
+        </p>
+        <p
+          role={error ? 'alert' : undefined}
+          className={`mt-3 min-h-14 max-w-md text-center text-lg ${error ? 'text-ember' : 'text-silver'}`}
+        >
+          {error ?? (active ? 'Touch it again to end.' : 'Ask about a day, a place or a person.')}
+        </p>
+      </main>
+
+      <footer className="max-w-xl self-center text-center text-silver/80">
+        Your memories are stored on this computer. While you talk, your voice and the memories it
+        finds go to OpenAI.
+      </footer>
+    </div>
   )
 }
+

@@ -1,8 +1,47 @@
+@import '@fontsource/marcellus/400.css';
+@import '@fontsource/alegreya-sans/400.css';
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 body {
-  @apply bg-slate-950 text-slate-200;
+  @apply bg-depth text-silver;
+  background-image: radial-gradient(ellipse 90% 60% at 50% 62%, #121216 0%, #0a0a0c 45%, #030304 100%);
+  background-attachment: fixed;
 }
 
+.pool {
+  position: absolute;
+  left: 50%;
+  top: 88%;
+  width: 100vw;
+  height: 320px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.orb {
+  border-radius: 50%;
+}
+
+.orb:focus-visible {
+  outline: 2px solid theme('colors.moonlight');
+  outline-offset: -20px;
+}
+
+.orb-resting {
+  animation: breathe 6s ease-in-out infinite;
+}
+
+@keyframes breathe {
+  50% {
+    transform: scale(1.04);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb-resting {
+    animation: none;
+  }
+}
