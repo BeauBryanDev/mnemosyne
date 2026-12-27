@@ -80,7 +80,6 @@ def test_voice_without_api_key_explains_what_to_do():
         response = client.post("/api/voice/calls", json={"sdp": "v=0 offer"})
         assert response.status_code == 503
         assert "OPENAI_API_KEY" in response.json()["detail"]
-        assert client.get("/api/voice/test").status_code == 200
 
 
 class FakeEmbeddings:

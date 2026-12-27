@@ -1,6 +1,7 @@
 
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import uvicorn
 from fastapi import FastAPI, Request
@@ -8,6 +9,7 @@ from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api import health, memories, voice
+from app.api.web import WEB_DIST, mount_web_app
 from app.application.usecases.memory_usecases import MemoryUseCases
 from app.bootstrap import build_use_cases, build_voice
 from app.core.config import get_settings
@@ -20,6 +22,7 @@ LOCAL_HOSTS = ["127.0.0.1", "localhost"]
 def create_app(
     use_cases: MemoryUseCases | None = None,
     voice_gateway: VoiceGateway | None = None,
+    web_dist: Path = WEB_DIST,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -41,6 +44,16 @@ def create_app(
     app.include_router(health.router, prefix="/api")
     app.include_router(memories.router, prefix="/api")
     app.include_router(voice.router, prefix="/api")
+    mount_web_app(app, web_dist)
+
+    @app.middleware("http")
+    async def protect_pages(request: Request, call_next):
+        response = await call_next(request)
+        # No other site may show Mnemosyne in a frame and steal a click on Delete.
+        response.headers["X-Frame-Options"] = "DENY"
+        # Always check for a newer build instead of reusing an old page.
+        response.headers.setdefault("Cache-Control", "no-cache")
+        return response
 
     @app.exception_handler(MemoryNotFoundError)
     async def memory_not_found(
