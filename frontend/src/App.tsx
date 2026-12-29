@@ -62,8 +62,8 @@ export default function App() {
       </div>
 
       <footer className="max-w-xl self-center text-center text-silver/80">
-        Your memories are stored on this computer. While you talk, your voice and the memories it
-        finds go to OpenAI.
+        Your memories are stored on this computer. While you talk, your voice and what it finds in
+        your memories and notes go to OpenAI.
       </footer>
     </div>
   )
