@@ -10,7 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_valida
 
 from app.application.agent.prompt import build_prompt
 from app.application.usecases.memory_usecases import MemoryUseCases
-from app.domain.models.errors import MemoryNotFoundError
+from app.application.usecases.note_usecases import NoteUseCases
+from app.domain.models.errors import MemoryNotFoundError, NotesError
 from app.domain.models.memory import Memory, MemorySource, MemoryType
 from app.domain.models.search import MemoryFilter
 
@@ -68,6 +69,19 @@ class ProposeDeletionArguments(ToolArguments):
     memory_id: UUID = Field(description="The id returned by search or list")
 
 
+class SearchNotesArguments(ToolArguments):
+    query: str = Field(min_length=1, description="What to look for, by meaning")
+    folder: str | None = Field(
+        default=None, description="Only if the user names a folder"
+    )
+    tag: str | None = Field(default=None, description="Only if the user names a tag")
+    limit: int = Field(default=4, ge=1, le=MAX_RESULTS)
+
+
+class NoteConnectionsArguments(ToolArguments):
+    title: str = Field(min_length=1, description="The title of the note")
+
+
 @dataclass(frozen=True)
 class Tool:
     description: str
@@ -78,8 +92,11 @@ class Tool:
 class MemoryAgent:
     """The voice agent: its prompt and the tools it may use."""
 
-    def __init__(self, use_cases: MemoryUseCases) -> None:
+    def __init__(
+        self, use_cases: MemoryUseCases, notes: NoteUseCases | None = None
+    ) -> None:
         self._use_cases = use_cases
+        self._notes = notes
         self._tools = {
             "save_memory": Tool(
                 "Store a new memory. Use only when the user explicitly asks.",
@@ -104,9 +121,22 @@ class MemoryAgent:
                 self._propose_deletion,
             ),
         }
+        if notes:
+            self._tools |= {
+                "search_notes": Tool(
+                    "Find passages in the user's own written notes (Obsidian).",
+                    SearchNotesArguments,
+                    self._search_notes,
+                ),
+                "note_connections": Tool(
+                    "List the notes linked to and from one note.",
+                    NoteConnectionsArguments,
+                    self._note_connections,
+                ),
+            }
 
     def instructions(self) -> str:
-        return build_prompt(date.today())
+        return build_prompt(date.today(), with_notes=self._notes is not None)
 
 
     def tool_definitions(self) -> list[dict[str, Any]]:
@@ -141,6 +171,9 @@ class MemoryAgent:
             ]
             return _to_json({"error": "Invalid arguments", "problems": problems})
         
+        except NotesError as error:
+            return _to_json({"error": str(error)})
+
         except MemoryNotFoundError:
             return _to_json({"error": "That memory does not exist"})
         
@@ -178,6 +211,33 @@ class MemoryAgent:
     def _propose_deletion(self, arguments: ProposeDeletionArguments) -> dict[str, Any]:
         memory = self._use_cases.get(arguments.memory_id)
         return {"status": "card shown, not deleted", "memory": _to_view(memory)}
+
+
+    def _search_notes(self, arguments: SearchNotesArguments) -> dict[str, Any]:
+        found = self._notes.search(**arguments.model_dump())
+        return {
+            "still_indexing": found.still_indexing,
+            "notes": [
+                {
+                    "title": hit.note.title,
+                    "folder": hit.note.folder,
+                    "tags": hit.note.tags,
+                    "heading": hit.heading,
+                    "text": hit.text,
+                    "links_to": hit.linked_notes,
+                }
+                for hit in found.hits
+            ],
+        }
+
+
+    def _note_connections(self, arguments: NoteConnectionsArguments) -> dict[str, Any]:
+        found = self._notes.connections(arguments.title)
+        return {
+            "title": found.note.title,
+            "links_to": [note.title for note in found.links_to],
+            "linked_from": [note.title for note in found.linked_from],
+        }
 
 
 def _to_view(memory: Memory) -> dict[str, Any]:

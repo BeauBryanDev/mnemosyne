@@ -9,6 +9,7 @@ from app.domain.models.note import (
     SkipReason,
 )
 
+#  NoteIndex is a typing.Protocol,
 
 class NoteIndex(Protocol):
     def stamps(self) -> dict[str, FileStamp]: ...
