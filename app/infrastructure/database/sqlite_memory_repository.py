@@ -1,8 +1,7 @@
 import json
 import re
 import sqlite3
-from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import AbstractContextManager
 from datetime import UTC, datetime
 from pathlib import Path
 from uuid import UUID
@@ -12,6 +11,7 @@ import sqlite_vec
 from app.domain.models.errors import MemoryNotFoundError
 from app.domain.models.memory import Memory
 from app.domain.models.search import MemoryFilter, SearchHit, TagCount
+from app.infrastructure.database.connection import connect
 from app.infrastructure.database.migrations import migrate
 from app.infrastructure.database.schema import SCHEMA
 
@@ -164,20 +164,8 @@ class SqliteMemoryRepository:
             rows = db.execute(sql, [match, *params, limit]).fetchall()
         return [self._to_hit(row) for row in rows]
 
-    @contextmanager
-    def _connect(self) -> Iterator[sqlite3.Connection]:
-        db = sqlite3.connect(self._db_path)
-        try:
-            db.row_factory = sqlite3.Row
-            db.enable_load_extension(True)
-            sqlite_vec.load(db)
-            db.enable_load_extension(False)
-            db.execute("PRAGMA foreign_keys = ON")
-            db.execute("PRAGMA secure_delete = ON")
-            with db:
-                yield db
-        finally:
-            db.close()
+    def _connect(self) -> AbstractContextManager[sqlite3.Connection]:
+        return connect(self._db_path)
 
     def _check_embedding_model(self, 
                                db: sqlite3.Connection, 
