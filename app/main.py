@@ -8,12 +8,17 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api import health, memories, voice
+from app.api import health, memories, notes, voice
 from app.api.web import WEB_DIST, mount_web_app
 from app.application.usecases.memory_usecases import MemoryUseCases
-from app.bootstrap import build_use_cases, build_voice
+from app.application.usecases.note_usecases import NoteUseCases
+from app.bootstrap import Core, build_core, build_voice
 from app.core.config import get_settings
-from app.domain.models.errors import MemoryNotFoundError, VoiceUnavailableError
+from app.domain.models.errors import (
+    MemoryNotFoundError,
+    NotesError,
+    VoiceUnavailableError,
+)
 from app.domain.ports.voice_gateway import VoiceGateway
 
 LOCAL_HOSTS = ["127.0.0.1", "localhost"]
@@ -23,16 +28,19 @@ def create_app(
     use_cases: MemoryUseCases | None = None,
     voice_gateway: VoiceGateway | None = None,
     web_dist: Path = WEB_DIST,
+    note_use_cases: NoteUseCases | None = None,
 ) -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         if use_cases is None:
             settings = get_settings()
-            app.state.use_cases = build_use_cases(settings)
-            app.state.voice = build_voice(settings, app.state.use_cases)
+            core = build_core(settings)
+            app.state.voice = build_voice(settings, core)
         else:
-            app.state.use_cases = use_cases
+            core = Core(use_cases, note_use_cases)
             app.state.voice = voice_gateway
+        app.state.use_cases = core.memories
+        app.state.notes = core.notes
         yield
         if app.state.voice is not None:
             await app.state.voice.close()
@@ -43,6 +51,7 @@ def create_app(
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=LOCAL_HOSTS)
     app.include_router(health.router, prefix="/api")
     app.include_router(memories.router, prefix="/api")
+    app.include_router(notes.router, prefix="/api")
     app.include_router(voice.router, prefix="/api")
     mount_web_app(app, web_dist)
 
@@ -61,6 +70,10 @@ def create_app(
         error: MemoryNotFoundError
     ) -> JSONResponse:
         return JSONResponse({"detail": str(error)}, status_code=404)
+
+    @app.exception_handler(NotesError)
+    async def notes_problem(request: Request, error: NotesError) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status_code=422)
 
     @app.exception_handler(VoiceUnavailableError)
     async def voice_unavailable(
