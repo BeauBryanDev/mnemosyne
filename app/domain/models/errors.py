@@ -10,3 +10,7 @@ class MemoryNotFoundError(Exception):
 
 class VoiceUnavailableError(Exception):
     """The voice call could not start; the message is safe to show to the user."""
+
+
+class NotesError(Exception):
+    """A problem with the notes; the message is safe to show to the user."""

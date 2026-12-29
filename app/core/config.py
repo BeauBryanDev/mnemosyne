@@ -18,6 +18,7 @@ class Settings(BaseSettings):
     )
 
     data_dir: Path = Path.home() / ".mnemosyne"
+    vault_dir: Path | None = None
     embedding_backend: Literal["local", "openai"] = "local"
     openai_api_key: SecretStr | None = Field(
         default=None, validation_alias="OPENAI_API_KEY"
@@ -26,10 +27,10 @@ class Settings(BaseSettings):
     web_port: int = 8000
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 
-    @field_validator("data_dir")
+    @field_validator("data_dir", "vault_dir")
     @classmethod
-    def expand_home(cls, path: Path) -> Path:
-        return path.expanduser()
+    def expand_home(cls, path: Path | None) -> Path | None:
+        return path.expanduser() if path else None
 
     @model_validator(mode="after")
     def require_key_for_openai(self) -> Self:
@@ -40,6 +41,10 @@ class Settings(BaseSettings):
     @property
     def db_path(self) -> Path:
         return self.data_dir / "memories.db"
+
+    @property
+    def notes_db_path(self) -> Path:
+        return self.data_dir / "notes.db"
 
     @property
     def models_dir(self) -> Path:
