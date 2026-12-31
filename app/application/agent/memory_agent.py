@@ -3,83 +3,34 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date
 from typing import Any
-from uuid import UUID
 
 from loguru import logger
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ValidationError
 
 from app.application.agent.prompt import build_prompt
+from app.application.agent.tool_arguments import (
+    ListArguments,
+    NoteConnectionsArguments,
+    ProposeDeletionArguments,
+    SaveArguments,
+    SearchArguments,
+    SearchNotesArguments,
+    ToolArguments,
+    WebSearchArguments,
+)
 from app.application.usecases.memory_usecases import MemoryUseCases
 from app.application.usecases.note_usecases import NoteUseCases
-from app.domain.models.errors import MemoryNotFoundError, NotesError
-from app.domain.models.memory import Memory, MemorySource, MemoryType
-from app.domain.models.search import MemoryFilter
+from app.domain.models.errors import (
+    MemoryNotFoundError,
+    NotesError,
+    WebSearchError,
+)
+from app.domain.models.memory import Memory, MemorySource
+from app.domain.ports.web_search import WebSearch
 
-MAX_RESULTS = 10
-
-
-class ToolArguments(BaseModel):
-    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
-
-    @model_validator(mode="before")
-    @classmethod
-    def drop_empty_values(cls, data: Any) -> Any:
-        # Models often send "" or null for optional fields they do not use.
-        if isinstance(data, dict):
-            return {key: value for key, value in data.items() if value not in ("", None)}
-        return data
-
-
-class SaveArguments(ToolArguments):
-    content: str = Field(
-        min_length=1, 
-        max_length=10_000, 
-        description="The memory, in the user's words"
-    )
-    memory_type: MemoryType
-    tags: list[str] = Field(default=[], description="Up to three short topics")
-    occurred_at: date | None = Field(
-        default=None, 
-        description="Day it happened, YYYY-MM-DD, only if the user said it"
-    )
-
-
-class ListArguments(ToolArguments):
-    memory_type: MemoryType | None = None
-    tag: str | None = None
-    date_from: date | None = Field(
-        default=None, 
-        description="First day, YYYY-MM-DD, inclusive"
-    )
-    date_to: date | None = Field(
-        default=None, 
-        description="Last day, YYYY-MM-DD, inclusive"
-    )
-    limit: int = Field(default=5, ge=1, le=MAX_RESULTS)
-
-    def filters(self) -> MemoryFilter:
-        return MemoryFilter(**self.model_dump(include=set(MemoryFilter.model_fields)))
-
-
-class SearchArguments(ListArguments):
-    query: str = Field(min_length=1, description="What to look for, by meaning")
-
-
-class ProposeDeletionArguments(ToolArguments):
-    memory_id: UUID = Field(description="The id returned by search or list")
-
-
-class SearchNotesArguments(ToolArguments):
-    query: str = Field(min_length=1, description="What to look for, by meaning")
-    folder: str | None = Field(
-        default=None, description="Only if the user names a folder"
-    )
-    tag: str | None = Field(default=None, description="Only if the user names a tag")
-    limit: int = Field(default=4, ge=1, le=MAX_RESULTS)
-
-
-class NoteConnectionsArguments(ToolArguments):
-    title: str = Field(min_length=1, description="The title of the note")
+WEB_SEARCH = "web_search"
+# Web text could ask for these, so they wait until the user speaks again.
+BLOCKED_AFTER_WEB = {"save_memory", WEB_SEARCH}
 
 
 @dataclass(frozen=True)
@@ -93,10 +44,14 @@ class MemoryAgent:
     """The voice agent: its prompt and the tools it may use."""
 
     def __init__(
-        self, use_cases: MemoryUseCases, notes: NoteUseCases | None = None
+        self,
+        use_cases: MemoryUseCases,
+        notes: NoteUseCases | None = None,
+        web: WebSearch | None = None,
     ) -> None:
         self._use_cases = use_cases
         self._notes = notes
+        self._web = web
         self._tools = {
             "save_memory": Tool(
                 "Store a new memory. Use only when the user explicitly asks.",
@@ -134,9 +89,20 @@ class MemoryAgent:
                     self._note_connections,
                 ),
             }
+        if web:
+            self._tools[WEB_SEARCH] = Tool(
+                "Search the public web for general or current facts. Never "
+                "include anything from memories or notes in the query.",
+                WebSearchArguments,
+                self._search_web,
+            )
 
     def instructions(self) -> str:
-        return build_prompt(date.today(), with_notes=self._notes is not None)
+        return build_prompt(
+            date.today(),
+            with_notes=self._notes is not None,
+            with_web=self._web is not None,
+        )
 
 
     def tool_definitions(self) -> list[dict[str, Any]]:
@@ -151,12 +117,20 @@ class MemoryAgent:
         ]
 
 
-    def run_tool(self, name: str, arguments: str) -> str:
+    def run_tool(
+        self, name: str, arguments: str, after_web: bool = False
+    ) -> str:
         """Run a tool and return JSON. Failures are reported, never raised."""
         tool = self._tools.get(name)
         
         if tool is None:
             return _to_json({"error": "Unknown tool"})
+
+        if after_web and name in BLOCKED_AFTER_WEB:
+            logger.info("tool blocked after web search name={}", name)
+            return _to_json(
+                {"error": "Blocked after a web search; ask the user first"}
+            )
         
         try:
             result = tool.run(tool.arguments.model_validate(json.loads(arguments)))
@@ -171,7 +145,7 @@ class MemoryAgent:
             ]
             return _to_json({"error": "Invalid arguments", "problems": problems})
         
-        except NotesError as error:
+        except (NotesError, WebSearchError) as error:
             return _to_json({"error": str(error)})
 
         except MemoryNotFoundError:
@@ -237,6 +211,14 @@ class MemoryAgent:
             "title": found.note.title,
             "links_to": [note.title for note in found.links_to],
             "linked_from": [note.title for note in found.linked_from],
+        }
+
+
+    def _search_web(self, arguments: WebSearchArguments) -> dict[str, Any]:
+        answer = self._web.search(arguments.query)
+        return {
+            "answer": answer.text,
+            "sources": [source.model_dump() for source in answer.sources],
         }
 
 

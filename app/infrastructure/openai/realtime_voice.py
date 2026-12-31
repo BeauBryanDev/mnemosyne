@@ -16,6 +16,7 @@ from websockets.exceptions import WebSocketException
 from app.application.agent.memory_agent import MemoryAgent
 from app.domain.models.errors import VoiceUnavailableError
 from app.domain.ports.voice_gateway import VoiceCall
+from app.infrastructure.openai.web_guard import WebGuard
 
 VOICE = "cedar"
 SIDEBAND_RETRY_DELAYS = (0.0, 0.5, 1.0, 2.0)
@@ -102,22 +103,36 @@ class OpenAIRealtimeVoice:
 
 
     async def _serve_tools(self, connection: AsyncRealtimeConnection) -> None:
+        guard = WebGuard()
+
         async for event in connection:
             if event.type == "error":
                 logger.warning("voice provider error code={}", event.error.code)
             elif event.type == "response.done":
-                await self._answer_tool_calls(connection, event.response)
+                await self._answer_tool_calls(
+                    connection, event.response, guard
+                )
+            elif event.type == "conversation.item.added":
+                guard.item_added(event.item)
 
 
-    async def _answer_tool_calls(self, connection, response) -> None:
+    async def _answer_tool_calls(
+        self, connection, response, guard: WebGuard
+    ) -> None:
         # An interrupted response may hold a request the user cut short.
         if response.status != "completed":
             return
         requests = [i for i in response.output or [] if i.type == "function_call"]
+        # Requests made together were written before any web text arrived.
+        after_web = guard.locked
         for request in requests:
             output = await asyncio.to_thread(
-                self._agent.run_tool, request.name, request.arguments
+                self._agent.run_tool,
+                request.name,
+                request.arguments,
+                after_web,
             )
+            guard.tool_answered(request.name, request.call_id)
             await connection.conversation.item.create(
                 item={
                     "type": "function_call_output",

@@ -14,3 +14,7 @@ class VoiceUnavailableError(Exception):
 
 class NotesError(Exception):
     """A problem with the notes; the message is safe to show to the user."""
+
+
+class WebSearchError(Exception):
+    """A failed web search; the message is safe to show to the user."""

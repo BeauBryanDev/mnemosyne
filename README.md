@@ -84,6 +84,7 @@ Settings are read from the environment and from `.env`.
 | `MNEMOSYNE_DATA_DIR` | `~/.mnemosyne` | Database, embedding model and logs |
 | `MNEMOSYNE_VAULT_DIR` | none | Your Obsidian vault, to search your notes |
 | `MNEMOSYNE_REALTIME_MODEL` | `gpt-realtime-2.1-mini` | Voice model |
+| `MNEMOSYNE_WEB_SEARCH` | `false` | Lets the voice agent search the web, at a cost per search |
 | `MNEMOSYNE_WEB_PORT` | `8000` | Backend port |
 | `MNEMOSYNE_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR` |
 
@@ -202,6 +203,9 @@ What leaves it:
 
 - **During a voice call**, OpenAI receives your voice, the memories the agent
   saves or finds, and the passages it finds in your notes.
+- **With `MNEMOSYNE_WEB_SEARCH=true`**, OpenAI also receives the web queries the
+  agent writes. It is told to leave out private details, but that is not a
+  guarantee, and the web app does not show the queries yet.
 - **With `MNEMOSYNE_EMBEDDING_BACKEND=openai`**, OpenAI receives the text of
   every memory you save, every note in your vault and every search.
 - **Through MCP**, the client you connect receives the memories and notes it reads,

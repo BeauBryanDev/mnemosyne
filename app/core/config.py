@@ -24,6 +24,7 @@ class Settings(BaseSettings):
         default=None, validation_alias="OPENAI_API_KEY"
     )
     realtime_model: str = "gpt-realtime-2.1-mini"
+    web_search: bool = False
     web_port: int = 8000
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR"] = "INFO"
 

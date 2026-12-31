@@ -8,6 +8,7 @@ from app.core.config import Settings
 from app.core.logging import setup_logging
 from app.domain.ports.embedding_provider import EmbeddingProvider
 from app.domain.ports.voice_gateway import VoiceGateway
+from app.domain.ports.web_search import WebSearch
 from app.infrastructure.database.sqlite_memory_repository import (
     SqliteMemoryRepository,
 )
@@ -71,6 +72,18 @@ def build_notes(
     return notes
 
 
+def build_web_search(settings: Settings) -> WebSearch | None:
+    if not settings.web_search or settings.openai_api_key is None:
+        return None
+
+    from openai import OpenAI
+
+    from app.infrastructure.openai.web_search import OpenAIWebSearch
+
+    key = settings.openai_api_key.get_secret_value()
+    return OpenAIWebSearch(OpenAI(api_key=key))
+
+
 def build_voice(settings: Settings, core: Core) -> VoiceGateway | None:
     if settings.openai_api_key is None:
         return None
@@ -81,6 +94,5 @@ def build_voice(settings: Settings, core: Core) -> VoiceGateway | None:
     from app.infrastructure.openai.realtime_voice import OpenAIRealtimeVoice
 
     client = AsyncOpenAI(api_key=settings.openai_api_key.get_secret_value())
-    return OpenAIRealtimeVoice(
-        client, settings.realtime_model, MemoryAgent(core.memories, core.notes)
-    )
+    agent = MemoryAgent(core.memories, core.notes, build_web_search(settings))
+    return OpenAIRealtimeVoice(client, settings.realtime_model, agent)
