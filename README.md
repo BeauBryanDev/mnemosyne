@@ -24,6 +24,7 @@ You can use it in three ways:
 - Deletion by voice that always needs your click: the agent can only show a card.
 - Local embeddings by default, or OpenAI embeddings if you prefer.
 - Export of every memory as JSON.
+- Read-only search over your Obsidian notes, by meaning, folder, tag and link.
 
 ## Requirements
 
@@ -43,6 +44,8 @@ cp eg.env .env
 
 cd frontend
 npm install
+npm run build
+cd ..
 ```
 
 To use voice, set `OPENAI_API_KEY` in `.env`. The local embedding model is
@@ -51,31 +54,24 @@ connection and takes longer.
 
 ## Run
 
-Start the backend from the repository root:
+One command, from the repository root, starts everything:
 
 ```bash
 source dorth/bin/activate
 python -m app.main
 ```
 
-Start the web app in a second terminal:
-
-```bash
-cd frontend
-npm run dev
-```
-
-Open <http://localhost:5173>, touch the orb and allow the microphone. Touch it
-again to end the call.
+Open <http://127.0.0.1:8000>, touch the orb and allow the microphone. Touch it
+again to end the call. Press `Ctrl+C` in the terminal to stop.
 
 | Address | What it is |
 | --- | --- |
-| <http://localhost:5173> | Web app |
+| <http://127.0.0.1:8000> | Web app |
 | <http://127.0.0.1:8000/docs> | Interactive API documentation |
-| <http://127.0.0.1:8000/api/voice/test> | Minimal voice test page, without the web app |
 
-The web app runs from the Vite development server, which forwards `/api` to
-port 8000. The backend does not serve the frontend build.
+It is a single process: the backend also serves the compiled web app from
+`frontend/dist`. After updating the code, run `npm run build` in `frontend/`
+again.
 
 ## Configuration
 
@@ -86,11 +82,13 @@ Settings are read from the environment and from `.env`.
 | `OPENAI_API_KEY` | none | Enables voice and OpenAI embeddings |
 | `MNEMOSYNE_EMBEDDING_BACKEND` | `local` | `local` (FastEmbed) or `openai` |
 | `MNEMOSYNE_DATA_DIR` | `~/.mnemosyne` | Database, embedding model and logs |
+| `MNEMOSYNE_VAULT_DIR` | none | Your Obsidian vault, to search your notes |
 | `MNEMOSYNE_REALTIME_MODEL` | `gpt-realtime-2.1-mini` | Voice model |
 | `MNEMOSYNE_WEB_PORT` | `8000` | Backend port |
 | `MNEMOSYNE_LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING` or `ERROR` |
 
-- If you change the port, update the proxy in `frontend/vite.config.ts` too.
+- If you change the port and develop the frontend, update the proxy in
+  `frontend/vite.config.ts` too.
 - A database belongs to the embedding model that created it. To switch the
   backend, use a new data directory; there is no re-embedding tool yet.
 
@@ -117,10 +115,36 @@ SQLite (local)
 | `search_memories` | Finds memories by meaning and keywords |
 | `list_memories` | Lists memories, for example from a given day |
 | `propose_deletion` | Shows a card with the memory; deletes nothing |
+| `search_notes` | Finds passages in your notes, if a vault is configured |
+| `note_connections` | Lists the notes linked to and from one note |
 
 When you ask to delete a memory, the web app loads it from the database and
 shows it in a card. It is deleted only if you press **Delete**; a spoken "yes"
 does nothing. Memories cannot be edited by voice yet.
+
+## Obsidian notes
+
+Set your vault in `.env` and restart:
+
+```bash
+MNEMOSYNE_VAULT_DIR=~/my-vault
+```
+
+Then ask by voice or from Claude Code: "what did I write about RAG?", "search my
+notes in Projects", "what is linked to that note?". Answers name their note.
+
+- **Read-only.** Mnemosyne never writes to your vault.
+- **Always current.** Each search first looks for added, changed or deleted
+  notes, and processes only those.
+- **Apart from your memories.** Notes live in their own index, `notes.db`. You
+  can delete that file at any time; it is rebuilt from the vault.
+- **Uses your structure.** Folders and tags work as filters, including
+  subfolders and nested tags, and `[[links]]` are followed in both directions.
+- **Skips credentials.** A note that seems to hold a password, token or private
+  key is not indexed. `GET /api/notes/status` lists the skipped notes. This is a
+  safety net, not a guarantee: keep your secrets in a password manager.
+
+Hidden folders, such as `.obsidian` and `.trash`, and symbolic links are ignored.
 
 ## MCP server
 
@@ -133,7 +157,8 @@ claude mcp add mnemosyne --env PYTHONPATH="$PWD" -- \
 ```
 
 Tools: `save_memory`, `search_memories`, `list_memories`, `list_tags`,
-`get_memory`, `update_memory` and `delete_memory`.
+`get_memory`, `update_memory` and `delete_memory`. With a vault configured, also
+`search_notes`, `read_note`, `note_connections` and `notes_status`.
 
 Unlike the voice agent, an MCP client can update and delete memories directly.
 The server marks both tools as destructive and instructs the client to ask you
@@ -152,6 +177,8 @@ first, but that confirmation depends on the client.
 | `DELETE /api/memories/{id}` | Permanently delete a memory |
 | `GET /api/tags` | List tags with their counts |
 | `GET /api/export` | Download every memory as JSON |
+| `POST /api/notes/search` | Search your notes |
+| `GET /api/notes/status` | Indexed and skipped notes |
 | `POST /api/voice/calls` | Start a voice call |
 
 A memory has a `memory_type`: `thought`, `idea`, `experience` or `fact`.
@@ -173,12 +200,12 @@ What stays on your computer:
 
 What leaves it:
 
-- **During a voice call**, OpenAI receives your voice and the memories the agent
-  saves or finds.
+- **During a voice call**, OpenAI receives your voice, the memories the agent
+  saves or finds, and the passages it finds in your notes.
 - **With `MNEMOSYNE_EMBEDDING_BACKEND=openai`**, OpenAI receives the text of
-  every memory you save and every search.
-- **Through MCP**, the client you connect receives the memories it reads, and
-  may send them to its own model provider.
+  every memory you save, every note in your vault and every search.
+- **Through MCP**, the client you connect receives the memories and notes it reads,
+  and may send them to its own model provider.
 
 Other things to know:
 
@@ -204,6 +231,7 @@ app/
   infrastructure/
     database/        SQLite repository, schema and migrations
     embeddings/      local FastEmbed adapter
+    obsidian/        read-only vault reader
     openai/          OpenAI embeddings and Realtime voice
     mcp/             MCP server
   api/               FastAPI routes
@@ -231,6 +259,17 @@ FastEmbed, OpenAI and MCP.
    anything, the result is empty instead of a bad guess.
 
 ## Development
+
+To see frontend changes as you save them, keep the backend running and start
+the Vite development server in a second terminal. It opens on
+<http://localhost:5173> and forwards `/api` to port 8000.
+
+```bash
+cd frontend
+npm run dev
+```
+
+Checks:
 
 ```bash
 # Backend tests, from the repository root

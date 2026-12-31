@@ -205,7 +205,10 @@ class SqliteNoteIndex:
 
 
     def search_by_text(
-        self, query: str, paths: list[str], limit: int
+        self, 
+        query: str, 
+        paths: list[str], 
+        limit: int
     ) -> list[SectionHit]:
         terms = [term for term in re.findall(r"\w+", query) if len(term) > 2]
         if not terms:
