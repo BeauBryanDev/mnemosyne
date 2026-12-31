@@ -70,6 +70,10 @@ class NoteUseCases:
             problem=self._problem,
         )
 
+    def titles(self) -> list[str]:
+        self._refresh_or_fail()
+        return [note.title for note in self._index.list_notes()]
+
     def search(
         self,
         query: str,

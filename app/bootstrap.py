@@ -19,6 +19,7 @@ class Core:
 
     memories: MemoryUseCases
     notes: NoteUseCases | None = None
+    embeddings: EmbeddingProvider | None = None
 
 
 def build_embeddings(settings: Settings) -> EmbeddingProvider:
@@ -46,11 +47,12 @@ def build_core(settings: Settings) -> Core:
     return Core(
         memories=MemoryUseCases(repository, embeddings),
         notes=build_notes(settings, embeddings),
+        embeddings=embeddings,
     )
 
 
 def build_notes(
-    settings: Settings, embeddings: EmbeddingProvider
+    settings: Settings, embeddings: EmbeddingProvider, min_similarity: float = 0.25
 ) -> NoteUseCases | None:
     if settings.vault_dir is None:
         return None
@@ -63,6 +65,7 @@ def build_notes(
         ObsidianVault(settings.vault_dir),
         SqliteNoteIndex(settings.notes_db_path, source),
         embeddings,
+        min_similarity,
     )
     notes.start_sync()
     return notes

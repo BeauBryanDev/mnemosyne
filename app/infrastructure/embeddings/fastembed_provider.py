@@ -13,6 +13,9 @@ class FastEmbedProvider:
 
     def __init__(self, cache_dir: Path) -> None:
         self._model = TextEmbedding(self.model_name, cache_dir=str(cache_dir))
+        self._model = TextEmbedding(
+        self.model_name, cache_dir=str(cache_dir), lazy_load=True
+)
 
     def embed_document(self, text: str) -> list[float]:
         vector = next(iter(self._model.passage_embed([text])))
